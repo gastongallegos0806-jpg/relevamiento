@@ -1,0 +1,184 @@
+
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Relevamiento de Colaboradores CAU - Siglo 21</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800;900&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+        .siglo-verde { color: #006a4e; }
+        .siglo-bg { background-color: #006a4e; }
+        .siglo-border { border-color: #006a4e; }
+        .animate-fade-in { animation: fadeIn 0.4s ease-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+</head>
+<body class="bg-slate-100 min-h-screen flex flex-col items-center justify-center p-4">
+    <div id="root" class="w-full max-w-xl"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        const App = () => {
+            const [step, setStep] = useState(1);
+            const [submitted, setSubmitted] = useState(false);
+            const [isSyncing, setIsSyncing] = useState(false);
+            const [error, setError] = useState('');
+            const [historico, setHistorico] = useState([]);
+
+            const [formData, setFormData] = useState({
+                nombre: '', apellido: '', dni: '', 
+                rol: '', formato: '', jornada: '',
+                codigoCau: '', localidad: '', provincia: ''
+            });
+
+            useEffect(() => {
+                const saved = localStorage.getItem('demo_relevamiento');
+                if (saved) setHistorico(JSON.parse(saved));
+            }, []);
+
+            const provincias = ["Buenos Aires", "CABA", "Catamarca", "Chaco", "Chubut", "Córdoba", "Corrientes", "Entre Ríos", "Formosa", "Jujuy", "La Pampa", "La Rioja", "Mendoza", "Misiones", "Neuquén", "Río Negro", "Salta", "San Juan", "San Luis", "Santa Cruz", "Santa Fe", "Santiago del Estero", "Tierra del Fuego", "Tucumán"];
+            const roles = ['Titular', 'Coordinador', 'Vendedor', 'Agente de persistencia', 'Tutor dinamizador'];
+            const jornadas = ['Cuarto de jornada', 'Media jornada', 'Jornada completa'];
+
+            const handleChange = (e) => {
+                const { name, value } = e.target;
+                if (name === 'dni' && value !== '' && !/^\d+$/.test(value)) return;
+                setFormData(prev => ({ ...prev, [name]: name === 'codigoCau' ? value.toUpperCase() : value }));
+                if (error) setError('');
+            };
+
+            const validarReglas = () => {
+                if (formData.formato === 'Presencial') {
+                    if (historico.some(reg => reg.dni === formData.dni && reg.formato === 'Presencial')) {
+                        setError("Error: Este DNI ya tiene una sede presencial asignada.");
+                        return false;
+                    }
+                }
+                return true;
+            };
+
+            const handleNext = () => {
+                if (step === 1 && (!formData.dni || !formData.nombre || !formData.apellido)) return setError("Complete todos los campos de identidad.");
+                if (step === 2 && (!formData.formato || !formData.rol)) return setError("Seleccione modalidad y rol.");
+                if (step === 3 && (!formData.codigoCau || !formData.localidad || !formData.provincia)) return setError("Complete datos de la sede.");
+                setStep(step + 1);
+                setError('');
+            };
+
+            const handleFinalizar = () => {
+                if (!formData.jornada) return setError("Seleccione la jornada.");
+                if (!validarReglas()) return;
+                setIsSyncing(true);
+                setTimeout(() => {
+                    const nuevoHist = [...historico, {...formData, fecha: new Date().toLocaleString()}];
+                    setHistorico(nuevoHist);
+                    localStorage.setItem('demo_relevamiento', JSON.stringify(nuevoHist));
+                    setIsSyncing(false);
+                    setSubmitted(true);
+                }, 1500);
+            };
+
+            if (submitted) {
+                return (
+                    <div className="bg-white rounded-3xl shadow-2xl p-10 text-center border-t-8 siglo-border animate-fade-in">
+                        <div className="w-16 h-16 bg-green-50 siglo-verde rounded-full flex items-center justify-center mx-auto mb-6">
+                            <i data-lucide="check-circle" className="w-10 h-10"></i>
+                        </div>
+                        <h2 className="text-2xl font-black text-slate-800 uppercase tracking-tight">¡Registro Exitoso!</h2>
+                        <p className="text-slate-500 mt-4 text-sm">Los datos se han guardado localmente en esta sesión de prueba.</p>
+                        <div className="mt-8 space-y-3">
+                            <button onClick={() => {setStep(1); setSubmitted(false); setFormData({nombre:'', apellido:'', dni:'', rol:'', formato:'', jornada:'', codigoCau:'', localidad:'', provincia:''})}} className="w-full siglo-bg text-white py-4 rounded-xl font-bold uppercase text-xs tracking-widest hover:brightness-110">Nueva Carga</button>
+                        </div>
+                    </div>
+                );
+            }
+
+            return (
+                <div className="bg-white rounded-3xl shadow-2xl overflow-hidden border border-slate-200 animate-fade-in">
+                    <div className="siglo-bg p-8 text-white text-center">
+                        <div className="mb-4 font-black tracking-[0.4em] text-xs border-2 border-white/30 inline-block px-4 py-1.5 rounded-full uppercase">Siglo 21</div>
+                        <h1 className="text-xl font-black uppercase tracking-tight">Relevamiento de Colaboradores</h1>
+                        <div className="flex justify-center gap-2 mt-8">
+                            {[1, 2, 3, 4].map(i => (
+                                <div key={i} className={`h-1.5 w-12 rounded-full transition-all duration-300 ${i <= step ? 'bg-white' : 'bg-white/20'}`} />
+                            ))}
+                        </div>
+                    </div>
+
+                    <div className="p-8 md:p-10">
+                        {error && <div className="mb-6 p-4 bg-red-50 border-l-4 border-red-500 text-red-700 text-sm font-bold rounded-r-xl flex items-center gap-3"><i data-lucide="alert-circle" className="w-5 h-5"></i>{error}</div>}
+
+                        {step === 1 && <div className="space-y-6 animate-fade-in">
+                            <p className="text-[10px] font-black siglo-verde uppercase tracking-[0.2em] border-b pb-2">Paso 1: Identificación</p>
+                            <div className="space-y-4">
+                                <input name="dni" placeholder="DNI sin puntos" value={formData.dni} onChange={handleChange} className="w-full p-4 bg-slate-50 border-2 border-slate-100 rounded-2xl outline-none focus:siglo-border font-bold text-xl" />
+                                <div className="grid grid-cols-2 gap-4">
+                                    <input name="nombre" placeholder="Nombre" value={formData.nombre} onChange={handleChange} className="p-4 bg-slate-50 border-2 border-slate-100 rounded-2xl outline-none focus:siglo-border" />
+                                    <input name="apellido" placeholder="Apellido" value={formData.apellido} onChange={handleChange} className="p-4 bg-slate-50 border-2 border-slate-100 rounded-2xl outline-none focus:siglo-border" />
+                                </div>
+                            </div>
+                        </div>}
+
+                        {step === 2 && <div className="space-y-6 animate-fade-in">
+                            <p className="text-[10px] font-black siglo-verde uppercase tracking-[0.2em] border-b pb-2">Paso 2: Modalidad</p>
+                            <div className="grid grid-cols-2 gap-4">
+                                {['Presencial', 'Remoto'].map(f => (
+                                    <button key={f} onClick={() => setFormData({...formData, formato: f})} className={`p-5 rounded-2xl border-2 font-black transition-all ${formData.formato === f ? 'siglo-border bg-green-50 siglo-verde' : 'border-slate-100 bg-slate-50 text-slate-400'}`}>{f}</button>
+                                ))}
+                            </div>
+                            <select name="rol" value={formData.rol} onChange={handleChange} className="w-full p-4 bg-slate-50 border-2 border-slate-100 rounded-2xl font-bold text-slate-700 outline-none">
+                                <option value="">Seleccionar Rol...</option>
+                                {roles.map(r => <option key={r} value={r}>{r}</option>)}
+                            </select>
+                        </div>}
+
+                        {step === 3 && <div className="space-y-6 animate-fade-in">
+                            <p className="text-[10px] font-black siglo-verde uppercase tracking-[0.2em] border-b pb-2">Paso 3: Sede CAU</p>
+                            <input name="codigoCau" placeholder="CÓDIGO CAU" value={formData.codigoCau} onChange={handleChange} className="w-full p-4 bg-slate-50 border-2 border-slate-100 rounded-2xl uppercase font-black" />
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <select name="provincia" value={formData.provincia} onChange={handleChange} className="p-4 bg-slate-50 border-2 border-slate-100 rounded-2xl outline-none">
+                                    <option value="">Provincia...</option>
+                                    {provincias.map(p => <option key={p} value={p}>{p}</option>)}
+                                </select>
+                                <input name="localidad" placeholder="Localidad" value={formData.localidad} onChange={handleChange} className="p-4 bg-slate-50 border-2 border-slate-100 rounded-2xl outline-none" />
+                            </div>
+                        </div>}
+
+                        {step === 4 && <div className="space-y-6 animate-fade-in">
+                            <p className="text-[10px] font-black siglo-verde uppercase tracking-[0.2em] border-b pb-2">Paso 4: Carga Horaria</p>
+                            <div className="space-y-3">
+                                {jornadas.map(j => (
+                                    <button key={j} onClick={() => setFormData({...formData, jornada: j})} className={`w-full text-left p-5 rounded-2xl border-2 font-bold transition-all ${formData.jornada === j ? 'siglo-border bg-green-50 siglo-verde' : 'border-slate-100 bg-slate-50 text-slate-500'}`}>{j}</button>
+                                ))}
+                            </div>
+                        </div>}
+
+                        <div className="mt-10 flex justify-between gap-4 border-t pt-6">
+                            {step > 1 && <button onClick={() => setStep(step-1)} className="px-4 py-4 text-slate-400 font-black uppercase text-[10px] tracking-widest">Atrás</button>}
+                            {step < 4 ? (
+                                <button onClick={handleNext} className="flex-1 siglo-bg text-white py-4 rounded-2xl font-black shadow-lg hover:brightness-110 uppercase text-xs tracking-widest">Siguiente</button>
+                            ) : (
+                                <button onClick={handleFinalizar} disabled={isSyncing} className="flex-1 bg-slate-900 text-white py-4 rounded-2xl font-black shadow-lg flex items-center justify-center gap-3 uppercase text-xs tracking-widest">
+                                    {isSyncing ? <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin"></div> : <i data-lucide="save" className="w-4 h-4"></i>}
+                                    {isSyncing ? "Guardando..." : "Finalizar y Guardar"}
+                                </button>
+                            )}
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+        setTimeout(() => lucide.createIcons(), 100);
+    </script>
+</body>
+</html>
